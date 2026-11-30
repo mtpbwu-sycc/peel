@@ -82,7 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 "addBackground": (.addBackground, LText("加背景", "Add Background")),
                 "idPhoto": (.idPhoto, LText("证件照", "ID Photo")),
             ]
-            if let (action, title) = editors[args[i + 1]] {
+            if args[i + 1] == "merge" {
+                EditorWindow.openMerge(args.dropFirst(i + 2).map { URL(fileURLWithPath: $0) })
+            } else if let (action, title) = editors[args[i + 1]] {
                 EditorWindow.open(action, file: URL(fileURLWithPath: args[i + 2]), title: title)
             }
         }

@@ -192,21 +192,21 @@ enum ImageEngine {
     // MARK: - 图片合成 PDF
 
     /// 每张图片一页；页面最长边适配 A4，图片保留原始像素
+    /// 放进 PDF 用的图片：方向正常的 JPEG 直接用原始数据（不重新编码），其他不透明图片转成 JPEG 数据（体积小很多）
+    static func imageForPDF(_ url: URL) throws -> CGImage {
+        if let original = jpegPassthrough(url) { return original }
+        let img = try load(url)
+        if !hasAlpha(img), let jpeg = jpegImage(img) { return jpeg }
+        return img
+    }
+
     static func makePDF(_ images: [URL], to dst: URL) throws {
         var mediaBox = CGRect.zero
         guard let ctx = CGContext(dst as CFURL, mediaBox: &mediaBox, nil) else {
             throw PeelError("无法生成 PDF", "Can't create PDF")
         }
         for url in images {
-            var img: CGImage
-            if let original = jpegPassthrough(url) {
-                // 方向正常的 JPEG：原始数据直接放进 PDF，不重新编码
-                img = original
-            } else {
-                img = try load(url)
-                // 其他不透明图片转成 JPEG 数据再放进 PDF，体积小很多
-                if !hasAlpha(img), let jpeg = jpegImage(img) { img = jpeg }
-            }
+            let img = try imageForPDF(url)
             let w = CGFloat(img.width), h = CGFloat(img.height)
             let scale = min(1, 842 / max(w, h))
             var box = CGRect(x: 0, y: 0, width: w * scale, height: h * scale)

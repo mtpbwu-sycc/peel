@@ -36,6 +36,10 @@ enum ActionRunner {
         case .crop, .resize, .addBackground, .metadata, .splitPDF, .redact, .idPhoto, .watermark, .sign:
             EditorWindow.open(action, file: files[0], title: node.title)
             return
+        case .mergeToPDF:
+            // 先让用户排顺序、起名字、选页面尺寸
+            EditorWindow.openMerge(files)
+            return
         default:
             break
         }
@@ -144,11 +148,8 @@ enum ActionRunner {
                 let sorted = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
                 let dir = sorted[0].deletingLastPathComponent()
                 let dst = Output.unique(dir.appendingPathComponent(t("合并", "Merged")).appendingPathExtension("pdf"))
-                if sorted.allSatisfy({ FileKind.of($0) == .pdf }) {
-                    try PDFEngine.merge(sorted, to: dst)
-                } else {
-                    try ImageEngine.makePDF(sorted, to: dst)
-                }
+                // 窗口里确认后走 MergeEditor；这里只剩命令行测试用（统一 A4）
+                try PDFEngine.combine(sorted, to: dst, uniformA4: true)
                 r.outputs.append(dst)
             }
 

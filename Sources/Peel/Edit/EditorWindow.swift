@@ -45,6 +45,21 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         holder.window.makeKeyAndOrderFront(nil)
     }
 
+    /// 合并为 PDF：多个文件，单独一个入口
+    static func openMerge(_ files: [URL]) {
+        current?.window.close()
+        let holder = EditorWindow(title: t("合并为 PDF", "Merge to PDF") + " · " + t("\(files.count) 个文件", "\(files.count) files"))
+        let done: () -> Void = { [weak holder] in holder?.window.close() }
+        let size = NSSize(width: 560, height: 560)
+        holder.window.contentView = NSHostingView(rootView: MergeEditor(files: files, done: done)
+            .frame(width: size.width, height: size.height))
+        holder.window.setContentSize(size)
+        holder.window.center()
+        current = holder
+        NSApp.activate(ignoringOtherApps: true)
+        holder.window.makeKeyAndOrderFront(nil)
+    }
+
     private init(title: String) {
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()

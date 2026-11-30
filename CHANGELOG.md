@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1 — 2026-11-30
+- **Merge to PDF** now opens a window first: reorder files (drag or ↑↓), name the output, and choose the page size.
+- New **All A4** page size (default): every page is scaled to fit A4 (landscape content on landscape A4), so pages from different sources look the same size. PDF pages stay vector.
+- PDFs and images can now be merged together (mixing them used to fail).
+
 ## 0.11.0 — 2026-11-23
 - New wheel styles: **Midnight** (deep navy with a glowing orange highlight), **Paper** (off-white, thin lines, black highlight) and **Citrus** (a different fruit color per sector). Glass is removed; if it was selected, Peel switches to Classic.
 - The outer hover-progress ring is back, colored per style (black on Paper, the hovered sector's color on Citrus, no glow on flat styles).

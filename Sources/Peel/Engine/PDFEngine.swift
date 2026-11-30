@@ -119,14 +119,58 @@ enum PDFEngine {
 
     // MARK: - 合并
 
-    static func merge(_ files: [URL], to dst: URL) throws {
-        let out = PDFDocument()
+    /// 按给定顺序把 PDF 和图片合成一个 PDF。
+    /// uniformA4：每页都等比缩放、居中放到 A4 上（横向内容用横向 A4），看起来大小一致；
+    /// 否则保持原尺寸（图片最长边不超过 A4）。PDF 页面按矢量绘制，文字依然清晰可选。
+    static func combine(_ files: [URL], to dst: URL, uniformA4: Bool) throws {
+        let a4 = CGSize(width: 595.28, height: 841.89)
+        var empty = CGRect.zero
+        guard let ctx = CGContext(dst as CFURL, mediaBox: &empty, nil) else {
+            throw PeelError("无法生成 PDF", "Can't create PDF")
+        }
+        func pageSize(for content: CGSize) -> CGSize {
+            content.width > content.height ? CGSize(width: a4.height, height: a4.width) : a4
+        }
         for url in files {
-            let doc = try open(url)
-            for i in 0..<doc.pageCount {
-                if let page = doc.page(at: i) { out.insert(page, at: out.pageCount) }
+            if Jobs.isCancelled { throw PeelError.cancelled }
+            if FileKind.of(url) == .pdf {
+                let doc = try open(url)
+                for i in 0..<doc.pageCount {
+                    guard let page = doc.page(at: i) else { continue }
+                    let b = page.bounds(for: .cropBox)
+                    let rotated = page.rotation % 180 != 0
+                    let content = rotated ? CGSize(width: b.height, height: b.width) : b.size
+                    let size = uniformA4 ? pageSize(for: content) : content
+                    let s = uniformA4 ? min(size.width / content.width, size.height / content.height) : 1
+                    var box = CGRect(origin: .zero, size: size)
+                    ctx.beginPage(mediaBox: &box)
+                    ctx.saveGState()
+                    ctx.translateBy(x: (size.width - content.width * s) / 2, y: (size.height - content.height * s) / 2)
+                    ctx.scaleBy(x: s, y: s)
+                    ctx.concatenate(page.transform(for: .cropBox))
+                    page.draw(with: .cropBox, to: ctx)
+                    ctx.restoreGState()
+                    ctx.endPage()
+                }
+            } else {
+                let img = try ImageEngine.imageForPDF(url)
+                let w = CGFloat(img.width), h = CGFloat(img.height)
+                var box: CGRect, draw: CGRect
+                if uniformA4 {
+                    let size = pageSize(for: CGSize(width: w, height: h))
+                    let s = min(size.width / w, size.height / h)
+                    box = CGRect(origin: .zero, size: size)
+                    draw = CGRect(x: (size.width - w * s) / 2, y: (size.height - h * s) / 2, width: w * s, height: h * s)
+                } else {
+                    let s = min(1, 842 / max(w, h))
+                    box = CGRect(x: 0, y: 0, width: w * s, height: h * s)
+                    draw = box
+                }
+                ctx.beginPage(mediaBox: &box)
+                ctx.draw(img, in: draw)
+                ctx.endPage()
             }
         }
-        guard out.write(to: dst) else { throw PeelError("无法生成 PDF", "Can't create PDF") }
+        ctx.closePDF()
     }
 }
